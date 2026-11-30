@@ -18,16 +18,18 @@ function wrap(text: string, max: number): string[] {
 }
 
 /** The "POV: ..." line, hand-lettered at the top and kept for the whole Short (the meme setup). */
-export const PovBanner: React.FC<{ text: string; frame: number }> = ({ text, frame }) => {
-  const lines = wrap(text, 30);
-  const size = 34;
-  const lineH = 40;
-  const h = lines.length * lineH + 26;
-  const appear = Math.min(1, frame / 6);
+export const PovBanner: React.FC<{ text: string; frame: number; big?: boolean }> = ({ text, big }) => {
+  // Big enough to read on a phone while scrolling: ~85% of the frame width, 2-3 short lines.
+  const lines = wrap(text, big ? 18 : 24);
+  const size = big ? 52 : 40;
+  const lineH = big ? 58 : 46;
+  const h = lines.length * lineH + 28;
+  const appear = 1; // always fully visible: the text is what stops the scroll
+  const w = 504;
   return (
-    <g transform={`translate(270 ${52 + h / 2}) scale(${0.9 + 0.1 * appear}) rotate(-1.2)`} opacity={appear}>
-      <rect x={-250} y={-h / 2} width={500} height={h} rx={10} fill="#FFFFFF" stroke={INK} strokeWidth={4} />
-      <rect x={-244} y={-h / 2 + 6} width={500} height={h} rx={10} fill="none" stroke={INK} strokeWidth={1.5} opacity={0.35} />
+    <g transform={`translate(270 ${40 + h / 2}) scale(${0.94 + 0.06 * appear}) rotate(-1.2)`} opacity={appear}>
+      <rect x={-w / 2 + 6} y={-h / 2 + 6} width={w} height={h} rx={12} fill={INK} />
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={12} fill={big ? C.yellow : "#FFFFFF"} stroke={INK} strokeWidth={4.5} />
       {lines.map((l, i) => (
         <text
           key={i}

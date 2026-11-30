@@ -156,6 +156,10 @@ async function main() {
     outroSeconds: 0.9,
     watermark: config.watermark,
     followText: process.env.FOLLOW_TEXT ?? "Follow for tomorrow's disaster",
+    // Flash-forward to the punchline face first: stops the scroll (11-29% "stayed to watch" without it).
+    coldOpenSeconds: Number(process.env.COLD_OPEN_SECONDS?.trim() || "0.9"),
+    coldSfxFile: await makeSfx("boom", publicDir),
+    coldWhooshFile: await makeSfx("whoosh", publicDir),
   };
   await fs.writeFile(path.join(runDir, "props.json"), JSON.stringify(props, null, 2));
   const seconds = computeTimeline(props).totalSeconds;

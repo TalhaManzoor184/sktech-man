@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { EpisodeProps, Expression, MouthShape, RenderedBeat, Speaker } from "../shared/episode";
-import { computeTimeline } from "../shared/timeline";
+import { climaxBeat, computeTimeline } from "../shared/timeline";
 import { Captions, PovBanner, HAND_FONT } from "./Captions";
 import { blendedPose, idlePose } from "./pose";
 import { GROUND, SceneBackground, SceneDefs, SpeedLines } from "./scenes/Scenes";
@@ -24,10 +24,17 @@ const SketchFilter: React.FC<{ frame: number }> = ({ frame }) => (
 type Slot = { x: number; scale: number; flip: boolean };
 
 export const Episode: React.FC<EpisodeProps> = (props) => {
-  const frame = useCurrentFrame();
+  const realFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const sec = frame / fps;
   const tl = computeTimeline(props);
+
+  // Cold open: the first ~0.9 s show the punchline reaction (frozen, zoomed on the face), then cut back.
+  const coldFrames = Math.round((props.coldOpenSeconds ?? 0) * fps);
+  const cold = realFrame < coldFrames;
+  const ci = climaxBeat(props);
+  const climaxSec = tl.beatStarts[ci] + Math.min(0.55, props.beats[ci].duration * 0.5);
+  const frame = cold ? Math.round(climaxSec * fps) + Math.floor(realFrame / 4) : realFrame;
+  const sec = frame / fps;
 
   let idx = 0;
   for (let i = 0; i < tl.beatStarts.length; i++) if (sec >= tl.beatStarts[i]) idx = i;
@@ -39,8 +46,8 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
 
   const duo = props.beats.some((b) => b.speaker === "bro");
   const slots: Record<Speaker, Slot> = duo
-    ? { sketch: { x: 146, scale: 0.84, flip: false }, bro: { x: 396, scale: 0.84, flip: true } }
-    : { sketch: { x: 270, scale: 0.92, flip: false }, bro: { x: 700, scale: 0, flip: true } };
+    ? { sketch: { x: 146, scale: 0.9, flip: false }, bro: { x: 396, scale: 0.9, flip: true } }
+    : { sketch: { x: 270, scale: 1.0, flip: false }, bro: { x: 700, scale: 0, flip: true } };
 
   /** Last face this character had before the current beat (listeners keep their reaction). */
   const lastFace = (who: Speaker): Expression => {
@@ -89,6 +96,17 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
   const focusX = boom ? speakerSlot.x : 270;
   const focusY = boom ? GROUND - 440 * speakerSlot.scale : 480;
   const shake = boom ? Math.sin(frame * 2.3) * Math.max(0, 6 - beatFrame * 0.5) : 0;
+  // Camera: in the cold open, a hard close-up on the reacting face; otherwise the usual focus/zoom.
+  const cam = cold
+    ? {
+        x: 270 + Math.sin(realFrame * 2.3) * Math.max(0, 8 - realFrame * 0.5),
+        y: 600,
+        z: interpolate(realFrame, [0, 5], [2.3, 2.0], { extrapolateRight: "clamp" }),
+        fx: speakerSlot.x,
+        fy: GROUND - 430 * speakerSlot.scale,
+      }
+    : { x: focusX + shake, y: focusY, z: zoom, fx: focusX, fy: focusY };
+  const sinceCut = realFrame - coldFrames;
 
   return (
     <AbsoluteFill style={{ backgroundColor: C.paper }}>
@@ -100,18 +118,30 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
         <CharacterDefs id="sketch" variant="sketch" />
         <CharacterDefs id="bro" variant="bro" />
         <g filter="url(#sketchy)">
-          <g transform={`translate(${(focusX + shake).toFixed(1)} ${focusY.toFixed(1)}) scale(${zoom.toFixed(3)}) translate(${-focusX} ${-focusY})`}>
+          <g transform={`translate(${cam.x.toFixed(1)} ${cam.y.toFixed(1)}) scale(${cam.z.toFixed(3)}) translate(${-cam.fx} ${-cam.fy})`}>
             <SceneBackground scene={scene} f={frame} />
             {renderCharacter("bro")}
             {renderCharacter("sketch")}
           </g>
         </g>
-        <PovBanner text={props.pov} frame={frame} />
-        {!inOutro && beat.audioFile && local <= beat.duration + 0.25 && (
+        {cold && <rect width={540} height={960} fill="#000" opacity={0.12} />}
+        <PovBanner text={props.pov} frame={Math.max(0, realFrame - coldFrames)} big={cold} />
+        {coldFrames > 0 && sinceCut >= 0 && sinceCut < 5 && (
+          <rect width={540} height={960} fill="#FFFFFF" opacity={interpolate(sinceCut, [0, 5], [0.85, 0])} />
+        )}
+        {coldFrames > 0 && sinceCut >= 0 && sinceCut < 30 && (
+          <g transform={`translate(270 ${760}) rotate(-2)`} opacity={interpolate(sinceCut, [0, 3, 24, 30], [0, 1, 1, 0])}>
+            <rect x={-150} y={-26} width={300} height={46} rx={10} fill={INK} />
+            <text x={0} y={7} textAnchor="middle" fontFamily={HAND_FONT} fontSize={28} fill="#FFFFFF">
+              ⏪ a few seconds earlier...
+            </text>
+          </g>
+        )}
+        {!cold && !inOutro && beat.audioFile && local <= beat.duration + 0.25 && (
           <Captions words={beat.words} t={local} appear={interpolate(beatFrame, [0, 4], [0, 1], { extrapolateRight: "clamp" })} />
         )}
         {/* Follow sticker on the punchline reaction: no extra seconds, so the loop stays tight. */}
-        {props.followText && idx === props.beats.length - 1 && local > 0.35 && (
+        {props.followText && !cold && idx === props.beats.length - 1 && local > 0.35 && (
           <g
             transform={`translate(270 ${(686).toFixed(0)}) rotate(-4) scale(${interpolate(local, [0.35, 0.5], [0.6, 1], { extrapolateRight: "clamp" }).toFixed(3)})`}
           >
@@ -143,6 +173,16 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
           )}
         </React.Fragment>
       ))}
+      {props.coldSfxFile && coldFrames > 0 && (
+        <Sequence from={0} durationInFrames={Math.ceil(1.6 * fps)}>
+          <Audio src={staticFile(props.coldSfxFile)} volume={0.8} />
+        </Sequence>
+      )}
+      {props.coldWhooshFile && coldFrames > 0 && (
+        <Sequence from={Math.max(0, coldFrames - 4)} durationInFrames={Math.ceil(0.8 * fps)}>
+          <Audio src={staticFile(props.coldWhooshFile)} volume={0.7} />
+        </Sequence>
+      )}
       {props.musicFile && <Audio src={staticFile(props.musicFile)} volume={0.08} loop />}
     </AbsoluteFill>
   );

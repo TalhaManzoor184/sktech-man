@@ -99,6 +99,14 @@ export type EpisodeProps = {
   watermark: string;
   /** Small sticker on the last beat, e.g. "Follow for tomorrow's disaster". Empty to hide. */
   followText?: string;
+  /**
+   * Cold open: the Short starts on a flash-forward of the punchline reaction (big face, boom, big hook text),
+   * then cuts back to the start of the story. 0 or absent = no cold open.
+   */
+  coldOpenSeconds?: number;
+  /** Hit played on the first frame of the cold open, and the "rewind" whoosh at the cut back. */
+  coldSfxFile?: string;
+  coldWhooshFile?: string;
 };
 
 export const FPS = 30;

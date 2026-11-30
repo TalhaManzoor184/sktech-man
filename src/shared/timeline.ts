@@ -11,9 +11,9 @@ export type Timeline = {
   totalFrames: number;
 };
 
-export function computeTimeline(p: Pick<EpisodeProps, "beats" | "gapSeconds" | "outroSeconds" | "fps">): Timeline {
+export function computeTimeline(p: Pick<EpisodeProps, "beats" | "gapSeconds" | "outroSeconds" | "fps" | "coldOpenSeconds">): Timeline {
   const beatStarts: number[] = [];
-  let t = LEAD_IN_SECONDS;
+  let t = (p.coldOpenSeconds ?? 0) + LEAD_IN_SECONDS;
   p.beats.forEach((b, i) => {
     beatStarts.push(t);
     t += b.duration + (i < p.beats.length - 1 ? p.gapSeconds : 0.15);
@@ -21,4 +21,10 @@ export function computeTimeline(p: Pick<EpisodeProps, "beats" | "gapSeconds" | "
   const outroStart = t;
   const totalSeconds = t + p.outroSeconds;
   return { beatStarts, outroStart, totalSeconds, totalFrames: Math.ceil(totalSeconds * p.fps) };
+}
+
+/** The beat the cold open flashes forward to: the last "boom" reaction, else the last beat. */
+export function climaxBeat(p: Pick<EpisodeProps, "beats">): number {
+  for (let i = p.beats.length - 1; i >= 0; i--) if (p.beats[i].sfx === "boom") return i;
+  return p.beats.length - 1;
 }
