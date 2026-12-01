@@ -120,7 +120,7 @@ async function main() {
     musicFile,
     musicVolume: Number(process.env.PANTOMIME_MUSIC_VOLUME || "0.28"),
     watermark: config.watermark,
-    followText: process.env.FOLLOW_TEXT ?? "Follow for tomorrow's disaster",
+    followText: process.env.FOLLOW_TEXT ?? "SUBSCRIBE for daily memes!",
   };
   await fs.writeFile(path.join(runDir, "props.json"), JSON.stringify(props, null, 2));
   const { starts, total } = pantomimeFrames(props);

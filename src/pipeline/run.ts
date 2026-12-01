@@ -155,7 +155,7 @@ async function main() {
     gapSeconds: Number(process.env.BEAT_GAP?.trim() || "0.6"),
     outroSeconds: 0.9,
     watermark: config.watermark,
-    followText: process.env.FOLLOW_TEXT ?? "Follow for tomorrow's disaster",
+    followText: process.env.FOLLOW_TEXT ?? "SUBSCRIBE for daily memes!",
     // Flash-forward to the punchline face first: stops the scroll (11-29% "stayed to watch" without it).
     coldOpenSeconds: Number(process.env.COLD_OPEN_SECONDS?.trim() || "0.9"),
     coldSfxFile: await makeSfx("boom", publicDir),
