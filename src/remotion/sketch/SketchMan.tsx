@@ -592,10 +592,6 @@ export const Character: React.FC<CharacterProps> = ({ id, variant, expression, m
             <path d={HAIR.cap} fill={INK} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
             <path d={HAIR.spikes} fill="none" stroke={INK} strokeWidth={5} strokeLinecap="round" />
             <path d={HAIR.loops} fill="none" stroke="#444" strokeWidth={2} opacity={0.6} />
-            {/* pencil behind the ear */}
-            <g transform="translate(58 -506) rotate(32)">
-              <Pencil length={112} />
-            </g>
           </>
         ) : (
           <>
