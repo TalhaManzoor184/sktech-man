@@ -6,6 +6,7 @@ import { computeTimeline } from "../shared/timeline";
 import { Episode } from "./Episode";
 import { StoryTeaser, type TeaserProps } from "./StoryTeaser";
 import { Pantomime } from "./Pantomime";
+import { BatteryStory, BATTERY_SECONDS } from "./stories/BatteryStory";
 import { pantomimeFrames, type PantomimeProps } from "../shared/pantomime";
 import { ClipFrame, WeeklyHost, WeeklyThumb } from "./weekly/Weekly";
 import { WIDE_H, WIDE_W, type ClipFrameProps, type HostProps, type ThumbProps } from "../shared/weekly";
@@ -59,6 +60,16 @@ export const Root: React.FC = () => (
         const p = props as unknown as EpisodeProps;
         return { durationInFrames: computeTimeline(p).totalFrames, fps: p.fps };
       }}
+    />
+    {/* Hand-animated stickman story (no dialogue) */}
+    <Composition
+      id="BatteryStory"
+      component={BatteryStory as unknown as React.FC<Record<string, unknown>>}
+      width={WIDTH}
+      height={HEIGHT}
+      fps={FPS}
+      durationInFrames={Math.round(BATTERY_SECONDS * FPS)}
+      defaultProps={{ pov: "POV: your phone hits 1%" }}
     />
     {/* Pantomime meme: quick shots, big faces, almost no dialogue */}
     <Composition

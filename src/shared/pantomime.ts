@@ -44,8 +44,8 @@ export type Shot = z.infer<typeof Shot>;
 
 /** Which drawn character plays each slot. Default: Sketch Man leads, Bro is the friend. */
 export const Cast = z.object({
-  sketch: z.enum(["sketch", "bro", "bibo"]).default("sketch"),
-  bro: z.enum(["sketch", "bro", "bibo"]).default("bro"),
+  sketch: z.enum(["sketch", "bro", "bibo", "stick"]).default("sketch"),
+  bro: z.enum(["sketch", "bro", "bibo", "stick"]).default("bro"),
 });
 export type Cast = z.infer<typeof Cast>;
 

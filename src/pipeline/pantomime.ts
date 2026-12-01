@@ -79,7 +79,7 @@ async function main() {
     if (!idx.length) continue;
     const files = idx.map((i) => `line-${String(i + 1).padStart(2, "0")}.wav`);
     const who2 = script.cast[who];
-    const out = await voiceEpisode(idx.map((i) => script.shots[i].line), files.map((f) => path.join(publicDir, f)), config.voices[who2], who2);
+    const out = await voiceEpisode(idx.map((i) => script.shots[i].line), files.map((f) => path.join(publicDir, f)), config.voices[who2 as keyof typeof config.voices] ?? config.voices.sketch, who2);
     idx.forEach((i, k) => voiced.set(i, { file: files[k], duration: out[k].duration, words: out[k].words, wav: out[k].wavPath }));
   }
   const shots: RenderedShot[] = [];

@@ -47,7 +47,7 @@ export type CharacterPose = {
   shoulders: number;
 };
 
-export type Variant = "sketch" | "bro" | "bibo";
+export type Variant = "sketch" | "bro" | "bibo" | "stick";
 
 /* ---------- helpers ---------- */
 
@@ -477,7 +477,12 @@ export const CharacterDefs: React.FC<{ id: string; variant: Variant }> = ({ id, 
   );
 };
 
-export const Character: React.FC<CharacterProps> = ({ id, variant, expression, mouth = null, blink = false, pose, prop = "none", look = [0, 0] }) => {
+export const Character: React.FC<CharacterProps> = (props) => {
+  if (props.variant === "stick") return <Stick {...props} />;
+  return <InkCharacter {...props} />;
+};
+
+const InkCharacter: React.FC<CharacterProps> = ({ id, variant, expression, mouth = null, blink = false, pose, prop = "none", look = [0, 0] }) => {
   const sketch = variant === "sketch";
   const face = FACES[expression];
   const cool = expression === "cool";
@@ -667,6 +672,179 @@ export const Character: React.FC<CharacterProps> = ({ id, variant, expression, m
         {/* nose + mouth */}
         {!bibo && <path d="M -2 -412 Q 8 -404 0 -398" fill="none" stroke={INK} strokeWidth={3.5} strokeLinecap="round" />}
         <Mouth shape={mouth ?? face.mouth} />
+      </g>
+    </g>
+  );
+};
+
+/* ---------- "stick": minimalist pencil stickman ----------
+ * Oversized round white head, tiny black oval eyes, thin brows, small mouth,
+ * bean-shaped white body, thin single-line arms and legs, flat oval feet.
+ * Same skeleton as the other characters, so every pose and action works. */
+
+const STICK = { lw: 6, headCy: -432, headRx: 112, headRy: 94, eyeX: 24, eyeY: -444, shoulderX: 22, shoulderY: -300, hipX: 14, hipY: -168 } as const;
+const STICK_BODY = "M -16 -336 C -34 -300 -48 -230 -44 -192 C -41 -160 -22 -150 0 -150 C 22 -150 41 -160 44 -192 C 48 -230 34 -300 16 -336 Z";
+
+const StickHand: React.FC<{ shape: HandShape }> = ({ shape }) => (
+  <g fill="none" stroke={INK} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round">
+    {shape === "point" ? (
+      <path d="M -4 -2 L 22 -4 M -2 4 Q 4 10 8 4" />
+    ) : shape === "thumb" ? (
+      <path d="M 0 0 L 0 -22 M -6 2 Q 0 10 8 4" />
+    ) : shape === "fist" ? (
+      <circle r={7} fill={C.white} />
+    ) : (
+      <path d="M 0 0 L -8 10 M 0 0 L 0 13 M 0 0 L 8 10" />
+    )}
+  </g>
+);
+
+const StickArm: React.FC<{ pose: ArmPose; shoulders: number }> = ({ pose, shoulders }) => {
+  const sx = STICK.shoulderX;
+  const sy = STICK.shoulderY - shoulders;
+  // Pose targets were made for the ink characters' shoulder; shift them to this body.
+  const tx = pose.x - (SHOULDER.x - sx);
+  const ty = pose.y - (SHOULDER.y - STICK.shoulderY);
+  const solved = solveArm(sx, sy, tx, ty);
+  const hand = pose.stretch ? [tx, ty] : solved.hand;
+  const elbow = solved.elbow;
+  const d = pose.stretch
+    ? `M ${sx} ${sy} C ${sx + (tx - sx) * 0.3} ${sy - 60} ${sx + (tx - sx) * 0.7} ${ty + 60} ${tx} ${ty}`
+    : `M ${sx} ${sy} Q ${elbow[0].toFixed(1)} ${elbow[1].toFixed(1)} ${hand[0].toFixed(1)} ${hand[1].toFixed(1)}`;
+  const ang = (Math.atan2(hand[1] - elbow[1], hand[0] - elbow[0]) * 180) / Math.PI - 90;
+  return (
+    <g>
+      <path d={d} fill="none" stroke={INK} strokeWidth={pose.stretch ? 9 : STICK.lw} strokeLinecap="round" />
+      <g transform={`translate(${hand[0].toFixed(1)} ${hand[1].toFixed(1)}) rotate(${ang.toFixed(1)})`}>
+        <StickHand shape={pose.hand} />
+      </g>
+    </g>
+  );
+};
+
+const StickLeg: React.FC<{ lift: number }> = ({ lift }) => {
+  const hx = STICK.hipX;
+  const ay = -8 - lift * 52;
+  const kx = hx + 4 + lift * 30;
+  const ky = (STICK.hipY + ay) / 2 - lift * 6;
+  return (
+    <g>
+      <path d={`M ${hx} ${STICK.hipY} Q ${kx.toFixed(1)} ${ky.toFixed(1)} ${hx + 2} ${ay.toFixed(1)}`} fill="none" stroke={INK} strokeWidth={STICK.lw} strokeLinecap="round" />
+      <ellipse cx={hx + 20} cy={ay + 4} rx={28} ry={8} fill={C.white} stroke={INK} strokeWidth={5} />
+    </g>
+  );
+};
+
+/** Tiny black oval eyes; every eye mode of the other characters has a version here. */
+const StickEye: React.FC<{ side: number; mode: EyeMode; look: [number, number] }> = ({ side, mode, look }) => {
+  const cx = side * STICK.eyeX + look[0] * 0.8;
+  const cy = STICK.eyeY + look[1] * 0.8;
+  const line = { fill: "none", stroke: INK, strokeWidth: 5, strokeLinecap: "round" as const };
+  switch (mode) {
+    case "blink":
+      return <path d={`M ${cx - 9} ${cy} H ${cx + 9}`} {...line} />;
+    case "arc":
+      return <path d={`M ${cx - 10} ${cy + 4} Q ${cx} ${cy - 10} ${cx + 10} ${cy + 4}`} {...line} />;
+    case "wide":
+      return <ellipse cx={cx} cy={cy} rx={10} ry={15} fill={INK} />;
+    case "tiny":
+      return <circle cx={cx} cy={cy} r={4} fill={INK} />;
+    case "up":
+      return <ellipse cx={cx + 2} cy={cy - 6} rx={6.5} ry={10} fill={INK} />;
+    case "down":
+      return <ellipse cx={cx - side * 2} cy={cy + 6} rx={6.5} ry={9} fill={INK} />;
+    case "sad":
+      return (
+        <g>
+          <ellipse cx={cx} cy={cy + 2} rx={6.5} ry={10} fill={INK} />
+          <path d={`M ${cx - side * 12} ${cy - 4} L ${cx + side * 10} ${cy - 12}`} {...line} strokeWidth={4} />
+        </g>
+      );
+    case "angry":
+      return (
+        <g>
+          <ellipse cx={cx} cy={cy + 2} rx={6.5} ry={9} fill={INK} />
+          <path d={`M ${cx - side * 12} ${cy - 14} L ${cx + side * 10} ${cy - 4}`} {...line} strokeWidth={4} />
+        </g>
+      );
+    case "tired":
+      return <path d={`M ${cx - 9} ${cy} Q ${cx} ${cy + 8} ${cx + 9} ${cy}`} {...line} />;
+    case "spiral":
+      return <path d={`M ${cx} ${cy} m -2 0 a 2 2 0 1 1 4 0 a 5 5 0 1 1 -10 0 a 8 8 0 1 1 16 0 a 11 11 0 1 1 -22 0`} {...line} strokeWidth={3.5} />;
+    default:
+      return <ellipse cx={cx} cy={cy} rx={6.5} ry={10} fill={INK} />;
+  }
+};
+
+const Stick: React.FC<CharacterProps> = ({ expression, mouth = null, blink = false, pose, prop = "none", look = [0, 0] }) => {
+  const face = FACES[expression];
+  const eyeL: EyeMode = blink && (face.l === "open" || face.l === "up") ? "blink" : face.l;
+  const eyeR: EyeMode = blink && (face.r === "open" || face.r === "up") ? "blink" : face.r;
+  let armL = pose.armL;
+  let armR = pose.armR;
+  if (prop === "laptop" || prop === "book") {
+    armL = { x: prop === "laptop" ? 62 : 56, y: -250, hand: "fist" };
+    armR = { x: prop === "laptop" ? 62 : 56, y: -250, hand: "fist" };
+  } else if (prop === "phone") {
+    armR = { x: 30, y: -300, hand: "fist" };
+  } else if (prop === "pencil" || prop === "candy") {
+    armR = { ...armR, hand: "fist" };
+  }
+  const shiftX = SHOULDER.x - STICK.shoulderX;
+  const armRHand = solveArm(STICK.shoulderX, STICK.shoulderY - pose.shoulders, armR.x - shiftX, armR.y).hand;
+  const lift = -pose.shoulders * 0.4;
+  return (
+    <g>
+      <ellipse cx={0} cy={10} rx={80} ry={10} fill={INK} opacity={0.1} />
+      <g transform="scale(-1 1)">
+        <StickLeg lift={pose.legL} />
+      </g>
+      <StickLeg lift={pose.legR} />
+      <g transform={`translate(0 ${lift})`}>
+        <path d={STICK_BODY} fill={C.white} stroke={INK} strokeWidth={STICK.lw} strokeLinejoin="round" />
+      </g>
+      {prop === "laptop" && <Laptop />}
+      {prop === "book" && <Book />}
+      <g transform="scale(-1 1)">
+        <StickArm pose={armL} shoulders={pose.shoulders} />
+      </g>
+      <StickArm pose={armR} shoulders={pose.shoulders} />
+      {prop === "phone" && (
+        <g transform={`translate(${(armRHand[0] - 6).toFixed(1)} ${(armRHand[1] + 6).toFixed(1)})`}>
+          <Phone />
+        </g>
+      )}
+      {prop === "candy" && (
+        <g transform={`translate(${(armRHand[0] + 4).toFixed(1)} ${(armRHand[1] - 22).toFixed(1)})`}>
+          <Candy />
+        </g>
+      )}
+      {prop === "pencil" && (
+        <g transform={`translate(${armRHand[0].toFixed(1)} ${(armRHand[1] + 18).toFixed(1)}) rotate(20) scale(0.75)`}>
+          <Pencil />
+        </g>
+      )}
+      <g transform={`rotate(${pose.headTilt.toFixed(2)} 0 -336) translate(0 ${lift})`}>
+        <ellipse cx={0} cy={STICK.headCy} rx={STICK.headRx} ry={STICK.headRy} fill={C.white} stroke={INK} strokeWidth={STICK.lw} />
+        {expression === "furious" && <ellipse cx={0} cy={STICK.headCy} rx={STICK.headRx - 4} ry={STICK.headRy - 4} fill="#E04A3A" opacity={0.25} />}
+        {expression === "embarrassed" && [-1, 1].map((s) => <ellipse key={s} cx={s * 56} cy={-414} rx={18} ry={9} fill={C.pink} opacity={0.6} />)}
+        {expression === "exhausted" &&
+          [-1, 1].map((s) => <path key={s} d={`M ${s * STICK.eyeX - 12} -424 Q ${s * STICK.eyeX} -416 ${s * STICK.eyeX + 12} -424`} fill="none" stroke={INK} strokeWidth={3} opacity={0.6} />)}
+        {expression === "cool" ? (
+          <g>
+            <path d="M -50 -456 H -4 Q -4 -428 -27 -426 Q -50 -428 -50 -456 Z M 4 -456 H 50 Q 50 -428 27 -426 Q 4 -428 4 -456 Z" fill={INK} />
+            <path d="M -4 -454 H 4" stroke={INK} strokeWidth={5} />
+          </g>
+        ) : (
+          [-1, 1].map((side) => <StickEye key={side} side={side} mode={side < 0 ? eyeL : eyeR} look={look} />)
+        )}
+        <Brow side={-1} cx={-STICK.eyeX - 4} y={-474} off={face.brow} thick={4.5} />
+        <Brow side={1} cx={STICK.eyeX + 4} y={-474} off={face.browR ?? face.brow} thick={4.5} />
+        {expression === "cryLaugh" &&
+          [-1, 1].map((s) => <path key={s} d={`M ${s * 40} -440 q ${s * 14} 22 ${s * 4} 40`} fill="none" stroke={C.blue} strokeWidth={5} strokeLinecap="round" />)}
+        <g transform="translate(0 -404) scale(0.6) translate(0 382)">
+          <Mouth shape={mouth ?? face.mouth} />
+        </g>
       </g>
     </g>
   );
