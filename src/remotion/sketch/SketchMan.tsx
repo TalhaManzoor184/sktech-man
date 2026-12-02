@@ -47,7 +47,7 @@ export type CharacterPose = {
   shoulders: number;
 };
 
-export type Variant = "sketch" | "bro" | "bibo" | "stick";
+export type Variant = "sketch" | "bro" | "bibo" | "stick" | "stick2";
 
 /* ---------- helpers ---------- */
 
@@ -478,7 +478,7 @@ export const CharacterDefs: React.FC<{ id: string; variant: Variant }> = ({ id, 
 };
 
 export const Character: React.FC<CharacterProps> = (props) => {
-  if (props.variant === "stick") return <Stick {...props} />;
+  if (props.variant === "stick" || props.variant === "stick2") return <Stick {...props} />;
   return <InkCharacter {...props} />;
 };
 
@@ -776,8 +776,11 @@ const StickEye: React.FC<{ side: number; mode: EyeMode; look: [number, number] }
   }
 };
 
-const Stick: React.FC<CharacterProps> = ({ expression, mouth = null, blink = false, pose, prop = "none", look = [0, 0] }) => {
-  const face = FACES[expression];
+const Stick: React.FC<CharacterProps> = ({ variant, expression, mouth = null, blink = false, pose, prop = "none", look = [0, 0] }) => {
+  // "stick2" = his friend: same drawing, plus a red beanie so viewers can tell them apart.
+  const friend = variant === "stick2";
+  // The big screaming mouth reads as laughing on this tiny face: scared = wide eyes + small "o".
+  const face: Face = expression === "terrified" ? { ...FACES.terrified, l: "wide", r: "wide", mouth: "o" } : FACES[expression];
   const eyeL: EyeMode = blink && (face.l === "open" || face.l === "up") ? "blink" : face.l;
   const eyeR: EyeMode = blink && (face.r === "open" || face.r === "up") ? "blink" : face.r;
   let armL = pose.armL;
@@ -826,6 +829,13 @@ const Stick: React.FC<CharacterProps> = ({ expression, mouth = null, blink = fal
       )}
       <g transform={`rotate(${pose.headTilt.toFixed(2)} 0 -336) translate(0 ${lift})`}>
         <ellipse cx={0} cy={STICK.headCy} rx={STICK.headRx} ry={STICK.headRy} fill={C.white} stroke={INK} strokeWidth={STICK.lw} />
+        {friend && (
+          <g strokeLinejoin="round">
+            <path d="M -88 -502 C -84 -584 84 -584 88 -502 Q 0 -516 -88 -502 Z" fill="#D94A3D" stroke={INK} strokeWidth={STICK.lw} />
+            <rect x={-94} y={-512} width={188} height={20} rx={10} fill="#B8382D" stroke={INK} strokeWidth={5} />
+            <circle cx={0} cy={-576} r={13} fill="#D94A3D" stroke={INK} strokeWidth={5} />
+          </g>
+        )}
         {expression === "furious" && <ellipse cx={0} cy={STICK.headCy} rx={STICK.headRx - 4} ry={STICK.headRy - 4} fill="#E04A3A" opacity={0.25} />}
         {expression === "embarrassed" && [-1, 1].map((s) => <ellipse key={s} cx={s * 56} cy={-414} rx={18} ry={9} fill={C.pink} opacity={0.6} />)}
         {expression === "exhausted" &&

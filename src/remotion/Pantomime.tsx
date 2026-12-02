@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
 import type { MouthShape } from "../shared/episode";
-import { pantomimeFrames, type Effect, type PantomimeProps, type RenderedShot } from "../shared/pantomime";
+import { climaxShot, pantomimeFrames, type Effect, type PantomimeProps, type RenderedShot } from "../shared/pantomime";
 import { Captions, HAND_FONT, PovBanner } from "./Captions";
 import { blendedPose, idlePose } from "./pose";
 import { GROUND, SceneBackground, SceneDefs, SpeedLines } from "./scenes/Scenes";
@@ -143,8 +143,14 @@ const CAM: Record<RenderedShot["shot"], { zoom: number; face: boolean }> = {
 };
 
 export const Pantomime: React.FC<PantomimeProps> = (p) => {
-  const frame = useCurrentFrame();
+  const realFrame = useCurrentFrame();
   const { starts, total } = pantomimeFrames(p);
+  // Cold open: the first ~0.8 s show the climax shot (big face + boom + big hook), then cut back to the start.
+  const coldFrames = Math.round((p.coldOpenSeconds ?? 0) * p.fps);
+  const cold = realFrame < coldFrames;
+  const ci = climaxShot(p);
+  const frame = cold ? starts[ci] + Math.round(Math.min(0.5, p.shots[ci].duration * 0.5) * p.fps) + Math.floor(realFrame / 4) : realFrame;
+  const sinceCut = realFrame - coldFrames;
   let idx = 0;
   for (let i = 0; i < starts.length; i++) if (frame >= starts[i]) idx = i;
   const shot = p.shots[idx];
@@ -166,7 +172,7 @@ export const Pantomime: React.FC<PantomimeProps> = (p) => {
   const fy = cam.face ? GROUND - 440 * fs.s : 560;
   // Punch-in on every cut, and a shake on extreme close-ups.
   const punch = interpolate(lf, [0, 5], [1.08, 1], { extrapolateRight: "clamp" });
-  const zoom = cam.zoom * punch;
+  const zoom = cam.zoom * punch * (cold ? 1.12 : 1);
   const shake = shot.shot === "extreme" || shot.sfx === "boom" ? Math.sin(frame * 2.1) * Math.max(0, 7 - lf * 0.6) : 0;
   const stretch = shot.shot === "extreme" ? 1 + 0.05 * Math.sin(t * 9) : 1;
   // Centre of the frame for the focus point (keep the face in the upper-middle, clear of the banner).
@@ -243,10 +249,13 @@ export const Pantomime: React.FC<PantomimeProps> = (p) => {
             {sil &&
               inShot.map((who) => {
                 const slot = slots[who];
+                const stick = cast[who] === "stick" || cast[who] === "stick2";
+                const ex = (stick ? 24 : 34) * slot.s;
+                const ey = GROUND - (stick ? 444 : 436) * slot.s;
                 return (
                   <g key={`eyes-${who}`} fill="#FFFFFF">
-                    <circle cx={slot.x - 34 * slot.s} cy={GROUND - 436 * slot.s} r={7} />
-                    <circle cx={slot.x + 34 * slot.s} cy={GROUND - 436 * slot.s} r={7} />
+                    <ellipse cx={slot.x - ex} cy={ey} rx={stick ? 5 : 7} ry={7} />
+                    <ellipse cx={slot.x + ex} cy={ey} rx={stick ? 5 : 7} ry={7} />
                   </g>
                 );
               })}
@@ -259,9 +268,19 @@ export const Pantomime: React.FC<PantomimeProps> = (p) => {
           </>
         )}
         {shot.shot === "peek" && <rect width={540} height={960} fill="url(#peekHole)" opacity={0.92} />}
-        <PovBanner text={p.pov} frame={frame} />
-        {shot.audioFile && t <= shot.duration + 0.2 && <Captions words={shot.words} t={t} appear={interpolate(lf, [0, 4], [0, 1], { extrapolateRight: "clamp" })} />}
-        {p.followText && idx === p.shots.length - 1 && t > 0.4 && (
+        {cold && <rect width={540} height={960} fill="#000" opacity={0.1} />}
+        <PovBanner text={p.pov} frame={Math.max(0, sinceCut)} big={cold} />
+        {coldFrames > 0 && sinceCut >= 0 && sinceCut < 5 && <rect width={540} height={960} fill="#FFFFFF" opacity={interpolate(sinceCut, [0, 5], [0.85, 0])} />}
+        {coldFrames > 0 && sinceCut >= 0 && sinceCut < 30 && (
+          <g transform="translate(270 820) rotate(-2)" opacity={interpolate(sinceCut, [0, 3, 24, 30], [0, 1, 1, 0])}>
+            <rect x={-150} y={-26} width={300} height={46} rx={10} fill={INK} />
+            <text x={0} y={7} textAnchor="middle" fontFamily={HAND_FONT} fontSize={28} fill="#FFFFFF">
+              ⏪ a few seconds earlier...
+            </text>
+          </g>
+        )}
+        {!cold && shot.audioFile && t <= shot.duration + 0.2 && <Captions words={shot.words} t={t} appear={interpolate(lf, [0, 4], [0, 1], { extrapolateRight: "clamp" })} />}
+        {p.followText && !cold && idx === p.shots.length - 1 && t > 0.4 && (
           <g transform={`translate(270 182) rotate(-3) scale(${interpolate(t, [0.4, 0.55], [0.6, 1], { extrapolateRight: "clamp" }).toFixed(3)})`}>
             <rect x={-150} y={-30} width={300} height={54} rx={12} fill={INK} transform="translate(5 5)" />
             <rect x={-150} y={-30} width={300} height={54} rx={12} fill={C.yellow} stroke={INK} strokeWidth={3.5} />
@@ -291,6 +310,16 @@ export const Pantomime: React.FC<PantomimeProps> = (p) => {
           )}
         </React.Fragment>
       ))}
+      {p.coldSfxFile && coldFrames > 0 && (
+        <Sequence from={0} durationInFrames={Math.ceil(1.6 * p.fps)}>
+          <Audio src={staticFile(p.coldSfxFile)} volume={0.8} />
+        </Sequence>
+      )}
+      {p.coldWhooshFile && coldFrames > 0 && (
+        <Sequence from={Math.max(0, coldFrames - 4)} durationInFrames={Math.ceil(0.8 * p.fps)}>
+          <Audio src={staticFile(p.coldWhooshFile)} volume={0.7} />
+        </Sequence>
+      )}
       {p.musicFile && <Audio src={staticFile(p.musicFile)} volume={p.musicVolume} loop endAt={total} />}
     </AbsoluteFill>
   );

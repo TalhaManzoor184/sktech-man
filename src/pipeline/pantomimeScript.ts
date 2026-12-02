@@ -49,6 +49,40 @@ const SCHEMA = {
   },
 } as const;
 
+export type RoadmapItem = { day: number; title: string; plan?: string; done?: boolean };
+
+/** Silent stickman series: the next roadmap story, written so our rig can draw every shot. */
+function stickPrompt(history: HistoryEntry[], item: RoadmapItem): string {
+  const recent = history.slice(-30).map((h) => `- ${h.title}`).join("\n") || "- none";
+  return `You write SILENT comedy Shorts (no dialogue, no narration, no voice) starring Sketch Man, a minimalist pencil stickman:
+oversized round white head, tiny black oval eyes, expressive eyebrows, small mouth, white bean body, thin black arms and legs.
+In the JSON the slot "sketch" is Sketch Man. The slot "bro" is his friend (same stickman with a red beanie): use him only when the story needs a second person.
+
+Today's episode (Day ${item.day} of the series): "${item.title}".
+${item.plan ? `Story plan to follow as closely as the animation allows: ${item.plan}` : "Invent the story: an everyday situation everyone in the world recognises."}
+
+Structure (must be understood with the sound off, in any country):
+1. SETUP: the relatable situation (1-2 shots).
+2. ESCALATION: it gets worse and more absurd each shot (3-5 shots).
+3. CLIMAX: the biggest reaction, mark it with sfx "boom". This shot is ALSO shown as the first 0.8 s teaser, so make it the funniest image.
+4. TWIST: an unexpected last shot that makes people replay. Never end on a plain reaction to the same thing.
+Use 6-10 shots, 14-22 seconds in total, a different shot type at every cut, and 3-5 sound effects.
+
+What the animation can draw (do not plan anything else):
+- sets: ${Scene.options.join(", ")} (switch sets per shot with "scene");
+- props in his hand: ${Prop.options.join(", ")};
+- actions: ${Action.options.join(", ")}; effects: ${Effect.options.join(", ")};
+- shot types: wide, medium, closeup, extreme (face fills the screen), peek (keyhole view), silhouette (dark figures with glowing eyes).
+If the plan needs an object we can't draw, keep its idea but tell it with faces, actions, sets and cuts.
+
+Every "line" must be "" (silent series). "pov" is the hook shown at the top: max 40 characters, e.g. "POV: just 5 more minutes".
+Title: the relatable situation + 1 emoji + " #shorts", max 60 characters.
+Clean comedy only: no romance, violence, politics, religion, real people, brands or other cartoon characters.
+Do not repeat these recent episodes:
+${recent}
+Write everything in ${config.contentLanguage}.`;
+}
+
 async function prompt(history: HistoryEntry[], trends: string): Promise<string> {
   const bible = await fs.readFile(config.paths.bible, "utf8");
   const recent = history.slice(-60).map((h) => `- ${h.title} (${h.theme})`).join("\n") || "- none";
@@ -87,9 +121,9 @@ Clean comedy only: no swearing, romance, violence, politics, religion, real peop
 Write the title and the on-screen text in ${config.contentLanguage}.`;
 }
 
-export async function writePantomime(history: HistoryEntry[], trends: string): Promise<PantomimeScript> {
+export async function writePantomime(history: HistoryEntry[], trends: string, roadmap?: RoadmapItem): Promise<PantomimeScript> {
   const ai = new GoogleGenAI({ apiKey: req("GEMINI_API_KEY") });
-  const text = await prompt(history, trends);
+  const text = roadmap ? stickPrompt(history, roadmap) : await prompt(history, trends);
   const call = (model: string) =>
     withRetry(`pantomime script (${model})`, () =>
       ai.models.generateContent({ model, contents: text, config: { responseMimeType: "application/json", responseJsonSchema: SCHEMA, temperature: 1 } }),
@@ -105,9 +139,11 @@ export async function writePantomime(history: HistoryEntry[], trends: string): P
     try {
       const parsed = PantomimeScript.safeParse(JSON.parse(res.text ?? "{}"));
       if (parsed.success) {
-        // Keep at most 2 spoken lines.
+        // Keep at most 2 spoken lines (none in the silent series).
         let spoken = 0;
-        for (const s of parsed.data.shots) if (s.line && ++spoken > 2) s.line = "";
+        for (const s of parsed.data.shots) if (s.line && (roadmap || ++spoken > 2)) s.line = "";
+        if (roadmap) parsed.data.cast = { sketch: "stick", bro: "stick2" };
+        if (roadmap && !parsed.data.shots.some((s) => s.sfx === "boom")) parsed.data.shots[parsed.data.shots.length - 2 >= 0 ? parsed.data.shots.length - 2 : 0].sfx = "boom";
         return parsed.data;
       }
       console.warn(`Pantomime script attempt ${attempt} failed validation:`, parsed.error.issues.slice(0, 3));

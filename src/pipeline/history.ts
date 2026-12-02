@@ -9,6 +9,8 @@ export type HistoryEntry = {
   pov?: string;
   /** "pantomime" for the no-dialogue meme style; empty for regular talking episodes. */
   style?: string;
+  /** Day number from data/roadmap.json this episode used (silent stickman series). */
+  roadmapDay?: number;
   videoId?: string;
   publishAt?: string;
   facebookVideoId?: string;

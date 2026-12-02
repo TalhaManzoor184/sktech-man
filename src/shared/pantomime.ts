@@ -44,8 +44,8 @@ export type Shot = z.infer<typeof Shot>;
 
 /** Which drawn character plays each slot. Default: Sketch Man leads, Bro is the friend. */
 export const Cast = z.object({
-  sketch: z.enum(["sketch", "bro", "bibo", "stick"]).default("sketch"),
-  bro: z.enum(["sketch", "bro", "bibo", "stick"]).default("bro"),
+  sketch: z.enum(["sketch", "bro", "bibo", "stick", "stick2"]).default("sketch"),
+  bro: z.enum(["sketch", "bro", "bibo", "stick", "stick2"]).default("bro"),
 });
 export type Cast = z.infer<typeof Cast>;
 
@@ -83,11 +83,21 @@ export type PantomimeProps = {
   musicVolume: number;
   watermark: string;
   followText?: string;
+  /** Flash-forward to the climax shot first (seconds); 0/absent = none. */
+  coldOpenSeconds?: number;
+  coldSfxFile?: string;
+  coldWhooshFile?: string;
 };
 
-export function pantomimeFrames(p: Pick<PantomimeProps, "shots" | "fps">): { starts: number[]; total: number } {
+/** The shot the cold open flashes forward to: the last "boom" shot, else the last shot. */
+export function climaxShot(p: Pick<PantomimeProps, "shots">): number {
+  for (let i = p.shots.length - 1; i >= 0; i--) if (p.shots[i].sfx === "boom") return i;
+  return p.shots.length - 1;
+}
+
+export function pantomimeFrames(p: Pick<PantomimeProps, "shots" | "fps" | "coldOpenSeconds">): { starts: number[]; total: number } {
   const starts: number[] = [];
-  let t = 0;
+  let t = p.coldOpenSeconds ?? 0;
   for (const s of p.shots) {
     starts.push(Math.round(t * p.fps));
     t += s.duration;

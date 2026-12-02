@@ -1,0 +1,19 @@
+{
+  "cast": { "sketch": "stick", "bro": "stick2" },
+  "title": "Me after saying \"just 5 more minutes\" 💀 #shorts",
+  "description": "He only wanted 5 more minutes.",
+  "tags": ["snooze", "alarm", "relatable", "stickman", "animation"],
+  "theme": "just five more minutes",
+  "pov": "POV: just 5 more minutes",
+  "scene": "bedroom",
+  "shots": [
+    { "shot": "wide", "who": "sketch", "focus": "sketch", "expression": "exhausted", "action": "idle", "effect": "zzz", "sfx": "snore", "line": "", "seconds": 2.0 },
+    { "shot": "closeup", "who": "sketch", "focus": "sketch", "expression": "surprised", "action": "idle", "effect": "none", "sfx": "ding", "line": "", "seconds": 1.3 },
+    { "shot": "medium", "who": "sketch", "focus": "sketch", "expression": "thinking", "action": "shrug", "effect": "none", "sfx": "none", "line": "", "seconds": 1.6 },
+    { "shot": "wide", "who": "sketch", "focus": "sketch", "expression": "exhausted", "action": "sleepwalk", "effect": "zzz", "sfx": "snore", "line": "", "seconds": 2.2 },
+    { "shot": "peek", "who": "bro", "focus": "bro", "expression": "angry", "action": "idle", "effect": "steam", "sfx": "scratch", "line": "", "seconds": 1.5 },
+    { "shot": "extreme", "who": "sketch", "focus": "sketch", "expression": "terrified", "action": "tremble", "effect": "sweat", "sfx": "boom", "line": "", "seconds": 1.6 },
+    { "shot": "wide", "who": "sketch", "focus": "sketch", "scene": "street", "expression": "furious", "action": "run", "effect": "none", "sfx": "slide", "line": "", "seconds": 2.0 },
+    { "shot": "silhouette", "who": "both", "focus": "sketch", "scene": "office", "expression": "exhausted", "otherExpression": "cryLaugh", "action": "idle", "effect": "none", "sfx": "sad", "line": "", "seconds": 2.0 }
+  ]
+}

@@ -9,12 +9,12 @@ import { facebookConfigured, facebookParts, postFacebookPhoto, postFacebookStory
 import { appendHistory, loadHistory, updateLastHistory, type HistoryEntry } from "./history";
 import { instagramAccountId, instagramConfigured, instagramParts, postInstagramPhoto, postInstagramReel, postInstagramStory } from "./instagram";
 import { mouthCues } from "./lipsync";
-import { writePantomime } from "./pantomimeScript";
+import { writePantomime, type RoadmapItem } from "./pantomimeScript";
 import { renderPantomime } from "./render";
 import { makeSfx } from "./sfx";
 import { trendingNotes } from "./trends";
 import { voiceEpisode } from "./tts";
-import { isPrimarySlot, uploadShort } from "./upload";
+import { isPrimarySlot, publishAtIso, uploadShort } from "./upload";
 
 /**
  * Pantomime meme Short: one line of text, fast shots, big faces, meme sounds, almost no dialogue.
@@ -24,6 +24,8 @@ import { isPrimarySlot, uploadShort } from "./upload";
  *   npm run pantomime -- --sample            use data/sample-pantomime.json (no writer)
  *   npm run pantomime -- --script=file.json  use a hand-written shot list
  *   npm run pantomime -- --tts=espeak        offline robot voice (testing only)
+ *   npm run pantomime -- --stick             silent stickman series: next story from data/roadmap.json
+ *   npm run pantomime -- --if-slot-free      do nothing when the publish queue is already full
  */
 
 const args = new Map(
@@ -53,6 +55,29 @@ async function main() {
   const date = new Date().toISOString().slice(0, 10);
   const history = await loadHistory();
   const takenSlots = history.map((h) => h.publishAt).filter((s): s is string => Boolean(s));
+  if (args.has("if-slot-free")) {
+    const slot = publishAtIso(new Date(), takenSlots);
+    const hoursAhead = (new Date(slot).getTime() - Date.now()) / 3600_000;
+    if (hoursAhead > config.slotLookaheadHours) {
+      console.log(`Next free slot ${slot} is ${hoursAhead.toFixed(0)} h away; the queue is full. Nothing to do.`);
+      notice("Queue full", `next free slot ${slot}`);
+      return;
+    }
+    console.log(`Slot ${slot} is free; making an episode for it.`);
+  }
+  // Silent stickman series: the next roadmap story nobody has used yet.
+  let roadmap: RoadmapItem | undefined;
+  if (args.has("stick")) {
+    const items = JSON.parse(await fs.readFile(path.join(ROOT, "data/roadmap.json"), "utf8")) as RoadmapItem[];
+    const used = new Set(history.map((h) => h.roadmapDay).filter(Boolean));
+    roadmap = items.find((i) => !i.done && !used.has(i.day));
+    if (!roadmap) {
+      // Series finished: start again with fresh stories on the same themes.
+      roadmap = { ...items[history.filter((h) => h.roadmapDay).length % items.length] };
+      delete roadmap.plan;
+    }
+    console.log(`Roadmap: Day ${roadmap.day} — ${roadmap.title}`);
+  }
 
   // 1. Script
   let script: PantomimeScript;
@@ -62,7 +87,7 @@ async function main() {
     console.log(`Script: ${scriptFile}`);
   } else {
     const trends = await trendingNotes();
-    script = await writePantomime(history, trends);
+    script = await writePantomime(history, trends, roadmap);
   }
   console.log(`Pantomime: "${script.title}" — ${script.pov} — ${script.shots.length} shots`);
   notice(script.title, `${script.pov} | ${script.shots.map((s) => `${s.shot}:${s.focus}/${s.expression}${s.line ? ` "${s.line}"` : ""}`).join(" · ")}`);
@@ -121,6 +146,10 @@ async function main() {
     musicVolume: Number(process.env.PANTOMIME_MUSIC_VOLUME || "0.28"),
     watermark: config.watermark,
     followText: process.env.FOLLOW_TEXT ?? "SUBSCRIBE for daily memes!",
+    // Flash-forward to the climax first: stops the scroll.
+    coldOpenSeconds: Number(process.env.COLD_OPEN_SECONDS?.trim() || "0.8"),
+    coldSfxFile: await makeSfx("boom", publicDir),
+    coldWhooshFile: await makeSfx("whoosh", publicDir),
   };
   await fs.writeFile(path.join(runDir, "props.json"), JSON.stringify(props, null, 2));
   const { starts, total } = pantomimeFrames(props);
@@ -146,7 +175,7 @@ async function main() {
   const { videoId, publishAt } = await uploadShort(mp4, asEpisode, takenSlots);
   console.log(`Upload: https://youtube.com/shorts/${videoId}${publishAt ? ` (goes public ${publishAt})` : " (public now)"}`);
   notice("YouTube", `https://youtube.com/shorts/${videoId}${publishAt ? ` public at ${publishAt}` : " public now"}`);
-  const entry: HistoryEntry = { date, title: script.title, theme: script.theme, pov: script.pov, videoId, publishAt, style: "pantomime" };
+  const entry: HistoryEntry = { date, title: script.title, theme: script.theme, pov: script.pov, videoId, publishAt, style: roadmap ? "stick" : "pantomime", roadmapDay: roadmap?.day };
   await appendHistory(entry);
   await fs.writeFile(path.join(config.paths.out, "archive.txt"), `${mp4}\n${archiveName(entry)}\n`);
 

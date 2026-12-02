@@ -12,7 +12,7 @@ on:
       mode:
         description: "full = real episode, public at the next free PUBLISH_TIME slot · publish-now = public immediately · private-upload = real episode uploaded PRIVATE (never goes public by itself) · no-upload = real episode, no YouTube · test = sample script + robot voices, needs no keys · upload-test = sample uploaded PRIVATE (YouTube) and as a DRAFT (Facebook), checks keys · facebook-test = sample: Reel saved as DRAFT, photo uploaded unpublished, no Story · facebook-now = new episode posted PUBLIC on Facebook right now (Reel + photo + Story) and on Instagram, no YouTube · instagram-now = new episode on Instagram only, right now · pantomime-now = new no-dialogue meme (fast shots, big faces) published PUBLIC now on YouTube/Facebook/Instagram · pantomime-preview = same, render only · video-now = post a ready-made MP4 PUBLIC now (script = its meta json, e.g. data/reels/exam-eye-contact.json)"
         type: choice
-        options: [full, private-upload, publish-now, no-upload, test, upload-test, facebook-test, facebook-now, instagram-now, pantomime-now, pantomime-preview, video-now]
+        options: [full, private-upload, publish-now, no-upload, test, upload-test, facebook-test, facebook-now, instagram-now, pantomime-now, pantomime-preview, video-now, stick-now, stick-preview]
         default: test
       script:
         description: "pantomime modes only: a hand-written shot list in the repo, e.g. data/scripts/candy.json (empty = Gemini writes one)"
@@ -29,6 +29,8 @@ concurrency:
 env:
   # Change these in Settings → Secrets and variables → Actions → Variables.
   UPLOAD_MODE: ${{ vars.UPLOAD_MODE || 'schedule' }}
+  DAILY_STYLE: ${{ vars.DAILY_STYLE || 'stick' }}
+  COLD_OPEN_SECONDS: ${{ vars.COLD_OPEN_SECONDS || '' }}
   PUBLISH_TIME: ${{ vars.PUBLISH_TIME || '19:00' }}
   PUBLISH_TIMES: ${{ vars.PUBLISH_TIMES || '15:00,19:00,23:00' }}
   PRIMARY_TIME: ${{ vars.PRIMARY_TIME || '19:00' }}
@@ -125,8 +127,11 @@ jobs:
             pantomime-now) UPLOAD_MODE=public FACEBOOK_PHOTO_DELAY_HOURS=0 npm run pantomime -- ${SCRIPT_FILE:+--script=$SCRIPT_FILE} ;;
             video-now) UPLOAD_MODE=public npm run post-video -- --meta=$SCRIPT_FILE ;;
             pantomime-preview) npm run pantomime -- --no-upload ${SCRIPT_FILE:+--script=$SCRIPT_FILE} ;;
-            full)        npm run episode ;;
-            *)           npm run episode -- --if-slot-free ;;
+            stick-now)   UPLOAD_MODE=public FACEBOOK_PHOTO_DELAY_HOURS=0 npm run pantomime -- --stick ;;
+            stick-preview) npm run pantomime -- --stick --no-upload ;;
+            # Daily series: the silent stickman (DAILY_STYLE=talking brings back the old talking Sketch Man).
+            full)        if [ "${DAILY_STYLE:-stick}" = "talking" ]; then npm run episode; else npm run pantomime -- --stick; fi ;;
+            *)           if [ "${DAILY_STYLE:-stick}" = "talking" ]; then npm run episode -- --if-slot-free; else npm run pantomime -- --stick --if-slot-free; fi ;;
           esac
 
       # Save history FIRST and always: if this is skipped after an upload, the next daily try thinks
