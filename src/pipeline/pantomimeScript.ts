@@ -143,6 +143,9 @@ export async function writePantomime(history: HistoryEntry[], trends: string, ro
         let spoken = 0;
         for (const s of parsed.data.shots) if (s.line && (roadmap || ++spoken > 2)) s.line = "";
         if (roadmap) parsed.data.cast = { sketch: "stick", bro: "stick2" };
+        // Stories need room: stretch short scripts to at least 14 s (each shot max 3.5 s).
+        const total = parsed.data.shots.reduce((t, x) => t + x.seconds, 0);
+        if (roadmap && total < 14) for (const x of parsed.data.shots) x.seconds = Math.min(3.5, +(x.seconds * (14 / total)).toFixed(2));
         if (roadmap && !parsed.data.shots.some((s) => s.sfx === "boom")) parsed.data.shots[parsed.data.shots.length - 2 >= 0 ? parsed.data.shots.length - 2 : 0].sfx = "boom";
         return parsed.data;
       }

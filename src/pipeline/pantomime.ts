@@ -86,7 +86,8 @@ async function main() {
     script = PantomimeScript.parse(JSON.parse(await fs.readFile(path.resolve(ROOT, scriptFile), "utf8")));
     console.log(`Script: ${scriptFile}`);
   } else {
-    const trends = await trendingNotes();
+    // The stickman series follows the roadmap, so it skips the trends lookup.
+    const trends = roadmap ? "" : await trendingNotes();
     script = await writePantomime(history, trends, roadmap);
   }
   console.log(`Pantomime: "${script.title}" — ${script.pov} — ${script.shots.length} shots`);
